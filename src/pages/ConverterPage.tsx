@@ -17,17 +17,14 @@ import {
   EyeOff,
   Upload,
   FileText,
-  Download,
-  Copy,
   ArrowLeft,
   Loader2,
-  CheckCircle2,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Transaction, extractTransactions } from "@/lib/gemini";
-import { downloadCSV, downloadExcel, copyForGoogleSheets } from "@/lib/export";
 import { SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
+import TransactionsTable from "@/components/TransactionsTable";
 
 const ConverterPage = () => {
   const { toast } = useToast();
@@ -135,20 +132,6 @@ const ConverterPage = () => {
       prev.map((t, i) => (i === row ? { ...t, [col]: value } : t))
     );
   };
-
-  const handleCopySheets = () => {
-    const text = copyForGoogleSheets(transactions);
-    navigator.clipboard.writeText(text);
-    toast({ title: "Copied!", description: "Paste into Google Sheets with Ctrl+V." });
-  };
-
-  const columns: { key: keyof Transaction; label: string }[] = [
-    { key: "date", label: "Date" },
-    { key: "description", label: "Description" },
-    { key: "debit", label: "Debit" },
-    { key: "credit", label: "Credit" },
-    { key: "balance", label: "Balance" },
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -300,91 +283,14 @@ const ConverterPage = () => {
 
         {/* Results */}
         {transactions.length > 0 && (
-          <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-                {transactions.length} transactions extracted · Click any cell to edit
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => downloadCSV(transactions)}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" /> CSV
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => downloadExcel(transactions)}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" /> Excel
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleCopySheets}>
-                  <Copy className="mr-1.5 h-3.5 w-3.5" /> Google Sheets
-                </Button>
-              </div>
-            </div>
-
-            <Card>
-              <div className="overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-10 text-center">#</TableHead>
-                      {columns.map((c) => (
-                        <TableHead key={c.key}>{c.label}</TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {transactions.map((t, rowIdx) => (
-                      <TableRow key={rowIdx}>
-                        <TableCell className="text-center text-xs text-muted-foreground">
-                          {rowIdx + 1}
-                        </TableCell>
-                        {columns.map((c) => (
-                          <TableCell
-                            key={c.key}
-                            className="cursor-pointer hover:bg-accent/50"
-                            onClick={() => setEditingCell({ row: rowIdx, col: c.key })}
-                          >
-                            {editingCell?.row === rowIdx && editingCell.col === c.key ? (
-                              <Input
-                                autoFocus
-                                defaultValue={t[c.key]}
-                                className="h-7 border-primary text-sm"
-                                onBlur={(e) => {
-                                  updateCell(rowIdx, c.key, e.target.value);
-                                  setEditingCell(null);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    updateCell(rowIdx, c.key, (e.target as HTMLInputElement).value);
-                                    setEditingCell(null);
-                                  }
-                                  if (e.key === "Escape") setEditingCell(null);
-                                }}
-                              />
-                            ) : (
-                              <span className={c.key === "debit" ? "text-destructive" : c.key === "credit" ? "text-green-600" : ""}>
-                                {t[c.key] || "—"}
-                              </span>
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </Card>
-
-            <div className="mt-6 flex gap-3">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setTransactions([]);
-                  setFiles([]);
-                }}
-              >
-                Convert Another Statement
-              </Button>
-            </div>
-          </>
+          <TransactionsTable
+            transactions={transactions}
+            onUpdateCell={updateCell}
+            onReset={() => {
+              setTransactions([]);
+              setFiles([]);
+            }}
+          />
         )}
       </div>
     </div>
