@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { FileSpreadsheet, Upload, Shield, Zap } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -9,6 +10,9 @@ const LandingPage = () => {
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <header className="relative overflow-hidden">
+        <div className="absolute right-6 top-6 z-10">
+          <ThemeToggle />
+        </div>
         <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/30" />
         <div className="relative mx-auto max-w-5xl px-6 py-24 text-center md:py-36">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground">
