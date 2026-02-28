@@ -1,297 +1,142 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
+import { Upload, TableProperties, Download, Settings, Eye, EyeOff } from "lucide-react";
+import { Transaction } from "@/lib/gemini";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { Stepper } from "@/components/Stepper";
+import { UploadStep } from "@/components/UploadStep";
+import { ReviewStep } from "@/components/ReviewStep";
+import { ExportStep } from "@/components/ExportStep";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
-import { Progress } from "@/components/ui/progress";
-import { useToast } from "@/hooks/use-toast";
-import {
-  Eye,
-  EyeOff,
-  Upload,
-  FileText,
-  ArrowLeft,
-  Loader2,
-  X,
-} from "lucide-react";
-import { Link } from "react-router-dom";
-import { Transaction, extractTransactions } from "@/lib/gemini";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
-import TransactionsTable from "@/components/TransactionsTable";
+
+const steps = [
+  { label: "Upload", icon: <Upload className="h-4 w-4" /> },
+  { label: "Review", icon: <TableProperties className="h-4 w-4" /> },
+  { label: "Export", icon: <Download className="h-4 w-4" /> },
+];
 
 const ConverterPage = () => {
-  const { toast } = useToast();
-
-  // API Key
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem("gemini_api_key") || "");
-  const [showKey, setShowKey] = useState(false);
-
-  // Files (batch)
-  const [files, setFiles] = useState<File[]>([]);
-  const [dragOver, setDragOver] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Processing
-  const [processing, setProcessing] = useState(false);
-  const [progressText, setProgressText] = useState("");
-  const [progressValue, setProgressValue] = useState(0);
-
-  // Results
+  const [currentStep, setCurrentStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [editingCell, setEditingCell] = useState<{ row: number; col: keyof Transaction } | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem("gemini_api_key") || "");
+
+  const handleExtracted = useCallback((txns: Transaction[]) => {
+    setTransactions(txns);
+    setCompletedSteps((prev) => [...new Set([...prev, 0])]);
+    setCurrentStep(1);
+  }, []);
+
+  const handleReviewNext = useCallback(() => {
+    setCompletedSteps((prev) => [...new Set([...prev, 1])]);
+    setCurrentStep(2);
+  }, []);
+
+  const handleConvertAnother = useCallback(() => {
+    setTransactions([]);
+    setCompletedSteps([]);
+    setCurrentStep(0);
+  }, []);
+
+  const updateCell = useCallback((row: number, col: keyof Transaction, value: string) => {
+    setTransactions((prev) =>
+      prev.map((t, i) => (i === row ? { ...t, [col]: value } : t))
+    );
+  }, []);
+
+  const handleStepClick = useCallback((step: number) => {
+    if (completedSteps.includes(step) || step === currentStep) {
+      setCurrentStep(step);
+    }
+  }, [completedSteps, currentStep]);
 
   const saveApiKey = (key: string) => {
     setApiKey(key);
     localStorage.setItem("gemini_api_key", key);
   };
 
-  const addFiles = (newFiles: FileList | File[]) => {
-    const valid: File[] = [];
-    for (const f of Array.from(newFiles)) {
-      if (f.type !== "application/pdf") {
-        toast({ title: "Skipped", description: `${f.name} is not a PDF.`, variant: "destructive" });
-        continue;
-      }
-      if (f.size > 20 * 1024 * 1024) {
-        toast({ title: "Skipped", description: `${f.name} exceeds 20MB.`, variant: "destructive" });
-        continue;
-      }
-      valid.push(f);
-    }
-    if (valid.length === 0) return;
-    setFiles((prev) => {
-      const existing = new Set(prev.map((p) => p.name));
-      const deduped = valid.filter((f) => !existing.has(f.name));
-      return [...prev, ...deduped];
-    });
-    setTransactions([]);
-  };
-
-  const removeFile = (name: string) => {
-    setFiles((prev) => prev.filter((f) => f.name !== name));
-  };
-
-  const onDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-  }, []);
-
-  const totalSize = files.reduce((s, f) => s + f.size, 0);
-
-  const processFiles = async () => {
-    if (!apiKey.trim()) {
-      toast({ title: "API key required", description: "Enter your Google Gemini API key above.", variant: "destructive" });
-      return;
-    }
-    if (files.length === 0) return;
-
-    setProcessing(true);
-    setProgressValue(0);
-    const allTransactions: Transaction[] = [];
-
-    try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        setProgressText(`Processing file ${i + 1} of ${files.length}: ${file.name}…`);
-        setProgressValue(Math.round((i / files.length) * 100));
-
-        const buffer = await file.arrayBuffer();
-        const base64 = btoa(
-          new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
-        );
-
-        const result = await extractTransactions(apiKey, base64);
-        allTransactions.push(...result);
-      }
-
-      setTransactions(allTransactions);
-      setProgressText("");
-      setProgressValue(100);
-      toast({
-        title: "Done!",
-        description: `Extracted ${allTransactions.length} transactions from ${files.length} file${files.length > 1 ? "s" : ""}.`,
-      });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message || "Something went wrong.", variant: "destructive" });
-      setProgressText("");
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  const updateCell = (row: number, col: keyof Transaction, value: string) => {
-    setTransactions((prev) =>
-      prev.map((t, i) => (i === row ? { ...t, [col]: value } : t))
-    );
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-5xl px-6 py-8">
         {/* Header */}
-        <div className="mb-8 flex items-center gap-3">
-          <Link to="/">
-            <Button variant="ghost" size="icon" className="rounded-xl">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
-          <div className="flex-1">
+        <div className="mb-2 flex items-center justify-between">
+          <div>
             <h1 className="text-2xl">Bank Statement Converter</h1>
-            <p className="text-sm text-muted-foreground">Upload PDFs, extract transactions, export anywhere</p>
+            <p className="text-sm text-muted-foreground">
+              Convert bank statements to Excel in seconds
+            </p>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            {/* API Key gear */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-xl">
+                  <Settings className="h-5 w-5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="end">
+                <div className="space-y-3">
+                  <label className="text-sm font-medium text-foreground">Gemini API Key</label>
+                  <div className="relative">
+                    <Input
+                      type={showKey ? "text" : "password"}
+                      placeholder="Paste your API key"
+                      value={apiKey}
+                      onChange={(e) => saveApiKey(e.target.value)}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowKey(!showKey)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <a
+                    href="https://aistudio.google.com/app/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Get a free key →
+                  </a>
+                </div>
+              </PopoverContent>
+            </Popover>
+            <ThemeToggle />
+          </div>
         </div>
 
-        {/* API Key */}
-        <Card className="mb-6">
-          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
-            <label className="shrink-0 text-sm font-medium text-foreground">Gemini API Key</label>
-            <div className="relative flex-1">
-              <Input
-                type={showKey ? "text" : "password"}
-                placeholder="Paste your Google Gemini API key"
-                value={apiKey}
-                onChange={(e) => saveApiKey(e.target.value)}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey(!showKey)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 text-xs text-primary hover:underline"
-            >
-              Get a free key →
-            </a>
-          </CardContent>
-        </Card>
+        {/* Stepper */}
+        <div className="mb-10 mt-6">
+          <Stepper
+            steps={steps}
+            currentStep={currentStep}
+            completedSteps={completedSteps}
+            onStepClick={handleStepClick}
+          />
+        </div>
 
-        {/* Upload */}
-        {transactions.length === 0 && (
-          <>
-            <Card className="mb-6">
-              <CardContent className="p-5">
-                <div
-                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={onDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed py-16 transition-colors ${
-                    dragOver
-                      ? "border-primary bg-accent"
-                      : "border-border hover:border-primary/40 hover:bg-accent/50"
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files?.length) addFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                  />
-                  {files.length > 0 ? (
-                    <>
-                      <FileText className="mb-3 h-10 w-10 text-primary" />
-                      <p className="font-medium text-foreground">
-                        {files.length} file{files.length > 1 ? "s" : ""} selected ({(totalSize / 1024 / 1024).toFixed(1)} MB total)
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">Click to add more</p>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="mb-3 h-10 w-10 text-muted-foreground" />
-                      <p className="font-medium text-foreground">
-                        Drop your PDF bank statements here
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">or click to browse · Multiple PDFs up to 20MB each</p>
-                    </>
-                  )}
-                </div>
-
-                {/* File list */}
-                {files.length > 0 && !processing && (
-                  <div className="mt-4 space-y-2">
-                    {files.map((f) => (
-                      <div
-                        key={f.name}
-                        className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
-                      >
-                        <div className="flex items-center gap-2 truncate">
-                          <FileText className="h-4 w-4 shrink-0 text-primary" />
-                          <span className="truncate text-foreground">{f.name}</span>
-                          <span className="shrink-0 text-muted-foreground">
-                            {(f.size / 1024 / 1024).toFixed(1)} MB
-                          </span>
-                        </div>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); removeFile(f.name); }}
-                          className="ml-2 shrink-0 text-muted-foreground hover:text-destructive"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                    <Button className="w-full rounded-xl" size="lg" onClick={(e) => { e.stopPropagation(); processFiles(); }}>
-                      Extract Transactions from {files.length} File{files.length > 1 ? "s" : ""}
-                    </Button>
-                  </div>
-                )}
-
-                {processing && (
-                  <div className="mt-4 space-y-3">
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      {progressText}
-                    </div>
-                    <Progress value={progressValue} className="h-1.5" />
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <div className="mb-6 flex items-center justify-center">
-              <button
-                onClick={() => {
-                  setTransactions(SAMPLE_TRANSACTIONS);
-                  toast({ title: "Demo loaded", description: "Showing 15 sample transactions. Try editing cells and exporting!" });
-                }}
-                className="text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-              >
-                Or try with sample data →
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* Results */}
-        {transactions.length > 0 && (
-          <TransactionsTable
+        {/* Step content */}
+        {currentStep === 0 && <UploadStep onExtracted={handleExtracted} />}
+        {currentStep === 1 && (
+          <ReviewStep
             transactions={transactions}
             onUpdateCell={updateCell}
-            onReset={() => {
-              setTransactions([]);
-              setFiles([]);
-            }}
+            onNext={handleReviewNext}
+          />
+        )}
+        {currentStep === 2 && (
+          <ExportStep
+            transactions={transactions}
+            onConvertAnother={handleConvertAnother}
           />
         )}
       </div>
