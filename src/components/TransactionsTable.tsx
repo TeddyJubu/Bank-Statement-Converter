@@ -6,6 +6,7 @@ import {
   Table,
   TableHeader,
   TableBody,
+  TableFooter,
   TableHead,
   TableRow,
   TableCell,
@@ -253,6 +254,22 @@ export default function TransactionsTable({ transactions, onUpdateCell, onReset 
                 ))
               )}
             </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell />
+                <TableCell className="font-semibold">Total</TableCell>
+                <TableCell />
+                <TableCell className="font-semibold text-destructive">
+                  ${filtered.reduce((sum, t) => sum + parseAmount(t.debit), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+                <TableCell className="font-semibold text-green-600">
+                  ${filtered.reduce((sum, t) => sum + parseAmount(t.credit), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+                <TableCell className={`font-semibold ${filtered.reduce((sum, t) => sum + parseAmount(t.credit) - parseAmount(t.debit), 0) >= 0 ? "text-green-600" : "text-destructive"}`}>
+                  ${filtered.reduce((sum, t) => sum + parseAmount(t.credit) - parseAmount(t.debit), 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
           </Table>
         </div>
       </Card>
