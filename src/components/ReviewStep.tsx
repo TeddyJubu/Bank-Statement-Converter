@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import {
-  Table, TableHeader, TableBody, TableHead, TableRow, TableCell,
+  Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, ArrowUp, ArrowDown, Search } from "lucide-react";
@@ -166,6 +166,22 @@ export function ReviewStep({ transactions, onUpdateCell, onNext }: ReviewStepPro
                 ))
               )}
             </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell />
+                <TableCell className="font-semibold">Total</TableCell>
+                <TableCell />
+                <TableCell className="font-semibold text-destructive">
+                  ${totals.debits.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+                <TableCell className="font-semibold text-green-600">
+                  ${totals.credits.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+                <TableCell className={`font-semibold ${totals.credits - totals.debits >= 0 ? "text-green-600" : "text-destructive"}`}>
+                  ${(totals.credits - totals.debits).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
           </Table>
         </div>
       </Card>
