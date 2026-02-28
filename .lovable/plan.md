@@ -1,36 +1,25 @@
 
 
-# Bank Statement to Excel Converter
+# Batch PDF Upload Support
 
-## Overview
-A no-login tool where accountants upload a PDF bank statement, it extracts transactions using Google Gemini (user's own API key), and exports to CSV, Excel, or Google Sheets.
+## Changes
 
-## Pages & Flow
+### 1. Update ConverterPage state and UI (`src/pages/ConverterPage.tsx`)
+- Change `file` state from single `File | null` to `files: File[]`
+- Update drop zone to accept multiple files (`multiple` attribute on input)
+- Show list of selected files with names/sizes and ability to remove individual files
+- Update `handleFile` to append files (deduplicate by name)
+- Process all files sequentially in `processFile`: loop through each PDF, call Gemini for each, merge all resulting transactions into one array
+- Show per-file progress: "Processing file 2 of 5: statement-feb.pdf…"
+- Add a progress indicator showing completed/total files
 
-### 1. Landing Page
-- Clear headline: "Convert Bank Statements to Excel in Seconds"
-- Value prop for accountants/bookkeepers
-- CTA button → goes to converter page
+### 2. Update drag-and-drop handling
+- `onDrop` collects all dropped files, filters to PDFs, appends to list
+- File input gets `multiple` attribute
+- Drop zone shows file count when multiple selected: "3 files selected (4.2 MB total)"
 
-### 2. Converter Page
-- **API Key Input** — User pastes their Google Gemini API key (stored in localStorage, with show/hide toggle)
-- **PDF Upload Area** — Drag-and-drop or click-to-upload zone (accepts PDF files up to 20MB)
-- **Processing View** — Loading spinner with progress text while Gemini processes the PDF
-- **Results Table** — Parsed transactions displayed in a clean table with columns: Date, Description, Debit, Credit, Balance
-- **Edit Capability** — Inline editing of any cell before export (fix OCR errors)
-- **Export Buttons** — Three options:
-  - Download as CSV
-  - Download as Excel (.xlsx)
-  - Copy as Google Sheets-compatible format (tab-separated for paste)
-
-## Technical Approach
-- PDF is read client-side and sent as base64 to Google Gemini API directly from the browser (no backend needed since user provides their own key)
-- Gemini extracts structured transaction data (date, description, amounts)
-- For Excel export, use the `xlsx` library
-- All processing happens client-side — no data leaves the user's browser except to Gemini
-
-## Design
-- Clean, professional design suited for finance professionals
-- White/light theme with subtle blue accents
-- Responsive layout for desktop and tablet use
+### 3. Results merging
+- All extracted transactions from all files are concatenated into the single `transactions` array
+- Toast shows total: "Extracted 47 transactions from 3 files"
+- Export works unchanged since it already operates on the full transactions array
 
