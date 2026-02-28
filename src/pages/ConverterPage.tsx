@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Transaction, extractTransactions } from "@/lib/gemini";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
 import TransactionsTable from "@/components/TransactionsTable";
 
@@ -143,10 +144,11 @@ const ConverterPage = () => {
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
-          <div>
+          <div className="flex-1">
             <h1 className="text-2xl">Bank Statement Converter</h1>
             <p className="text-sm text-muted-foreground">Upload PDFs, extract transactions, export anywhere</p>
           </div>
+          <ThemeToggle />
         </div>
 
         {/* API Key */}
