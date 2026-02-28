@@ -26,6 +26,7 @@ import {
 import { Link } from "react-router-dom";
 import { Transaction, extractTransactions } from "@/lib/gemini";
 import { downloadCSV, downloadExcel, copyForGoogleSheets } from "@/lib/export";
+import { SAMPLE_TRANSACTIONS } from "@/lib/sample-data";
 
 const ConverterPage = () => {
   const { toast } = useToast();
@@ -170,65 +171,79 @@ const ConverterPage = () => {
 
         {/* Upload */}
         {transactions.length === 0 && (
-          <Card className="mb-6">
-            <CardContent className="p-5">
-              <div
-                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={onDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed py-16 transition-colors ${
-                  dragOver
-                    ? "border-primary bg-accent"
-                    : "border-border hover:border-primary/40 hover:bg-accent/50"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFile(f);
-                  }}
-                />
-                {file ? (
-                  <>
-                    <FileText className="mb-3 h-10 w-10 text-primary" />
-                    <p className="font-medium text-foreground">{file.name}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {(file.size / 1024 / 1024).toFixed(1)} MB · Click to change
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="mb-3 h-10 w-10 text-muted-foreground" />
-                    <p className="font-medium text-foreground">
-                      Drop your PDF bank statement here
-                    </p>
-                    <p className="mt-1 text-sm text-muted-foreground">or click to browse · PDF up to 20MB</p>
-                  </>
-                )}
-              </div>
-
-              {file && !processing && (
-                <Button className="mt-4 w-full rounded-xl" size="lg" onClick={processFile}>
-                  Extract Transactions
-                </Button>
-              )}
-
-              {processing && (
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    {progressText}
-                  </div>
-                  <Progress value={undefined} className="h-1.5" />
+          <>
+            <Card className="mb-6">
+              <CardContent className="p-5">
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={onDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed py-16 transition-colors ${
+                    dragOver
+                      ? "border-primary bg-accent"
+                      : "border-border hover:border-primary/40 hover:bg-accent/50"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFile(f);
+                    }}
+                  />
+                  {file ? (
+                    <>
+                      <FileText className="mb-3 h-10 w-10 text-primary" />
+                      <p className="font-medium text-foreground">{file.name}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {(file.size / 1024 / 1024).toFixed(1)} MB · Click to change
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mb-3 h-10 w-10 text-muted-foreground" />
+                      <p className="font-medium text-foreground">
+                        Drop your PDF bank statement here
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">or click to browse · PDF up to 20MB</p>
+                    </>
+                  )}
                 </div>
-              )}
-            </CardContent>
-          </Card>
+
+                {file && !processing && (
+                  <Button className="mt-4 w-full rounded-xl" size="lg" onClick={processFile}>
+                    Extract Transactions
+                  </Button>
+                )}
+
+                {processing && (
+                  <div className="mt-4 space-y-3">
+                    <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                      {progressText}
+                    </div>
+                    <Progress value={undefined} className="h-1.5" />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="mb-6 flex items-center justify-center">
+              <button
+                onClick={() => {
+                  setTransactions(SAMPLE_TRANSACTIONS);
+                  toast({ title: "Demo loaded", description: "Showing 15 sample transactions. Try editing cells and exporting!" });
+                }}
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              >
+                Or try with sample data →
+              </button>
+            </div>
+          </>
         )}
 
         {/* Results */}
