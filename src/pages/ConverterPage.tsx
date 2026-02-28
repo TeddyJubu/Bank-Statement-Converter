@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Loader2,
   CheckCircle2,
+  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Transaction, extractTransactions } from "@/lib/gemini";
@@ -35,14 +36,15 @@ const ConverterPage = () => {
   const [apiKey, setApiKey] = useState(() => localStorage.getItem("gemini_api_key") || "");
   const [showKey, setShowKey] = useState(false);
 
-  // File
-  const [file, setFile] = useState<File | null>(null);
+  // Files (batch)
+  const [files, setFiles] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Processing
   const [processing, setProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
+  const [progressValue, setProgressValue] = useState(0);
 
   // Results
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -53,47 +55,73 @@ const ConverterPage = () => {
     localStorage.setItem("gemini_api_key", key);
   };
 
-  const handleFile = (f: File) => {
-    if (f.type !== "application/pdf") {
-      toast({ title: "Invalid file", description: "Please upload a PDF file.", variant: "destructive" });
-      return;
+  const addFiles = (newFiles: FileList | File[]) => {
+    const valid: File[] = [];
+    for (const f of Array.from(newFiles)) {
+      if (f.type !== "application/pdf") {
+        toast({ title: "Skipped", description: `${f.name} is not a PDF.`, variant: "destructive" });
+        continue;
+      }
+      if (f.size > 20 * 1024 * 1024) {
+        toast({ title: "Skipped", description: `${f.name} exceeds 20MB.`, variant: "destructive" });
+        continue;
+      }
+      valid.push(f);
     }
-    if (f.size > 20 * 1024 * 1024) {
-      toast({ title: "File too large", description: "Maximum file size is 20MB.", variant: "destructive" });
-      return;
-    }
-    setFile(f);
+    if (valid.length === 0) return;
+    setFiles((prev) => {
+      const existing = new Set(prev.map((p) => p.name));
+      const deduped = valid.filter((f) => !existing.has(f.name));
+      return [...prev, ...deduped];
+    });
     setTransactions([]);
+  };
+
+  const removeFile = (name: string) => {
+    setFiles((prev) => prev.filter((f) => f.name !== name));
   };
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    const f = e.dataTransfer.files[0];
-    if (f) handleFile(f);
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   }, []);
 
-  const processFile = async () => {
+  const totalSize = files.reduce((s, f) => s + f.size, 0);
+
+  const processFiles = async () => {
     if (!apiKey.trim()) {
       toast({ title: "API key required", description: "Enter your Google Gemini API key above.", variant: "destructive" });
       return;
     }
-    if (!file) return;
+    if (files.length === 0) return;
 
     setProcessing(true);
-    setProgressText("Reading PDF…");
+    setProgressValue(0);
+    const allTransactions: Transaction[] = [];
 
     try {
-      const buffer = await file.arrayBuffer();
-      const base64 = btoa(
-        new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
-      );
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setProgressText(`Processing file ${i + 1} of ${files.length}: ${file.name}…`);
+        setProgressValue(Math.round((i / files.length) * 100));
 
-      setProgressText("Sending to Gemini for extraction…");
-      const result = await extractTransactions(apiKey, base64);
-      setTransactions(result);
+        const buffer = await file.arrayBuffer();
+        const base64 = btoa(
+          new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
+        );
+
+        const result = await extractTransactions(apiKey, base64);
+        allTransactions.push(...result);
+      }
+
+      setTransactions(allTransactions);
       setProgressText("");
-      toast({ title: "Done!", description: `Extracted ${result.length} transactions.` });
+      setProgressValue(100);
+      toast({
+        title: "Done!",
+        description: `Extracted ${allTransactions.length} transactions from ${files.length} file${files.length > 1 ? "s" : ""}.`,
+      });
     } catch (err: any) {
       toast({ title: "Error", description: err.message || "Something went wrong.", variant: "destructive" });
       setProgressText("");
@@ -134,7 +162,7 @@ const ConverterPage = () => {
           </Link>
           <div>
             <h1 className="text-2xl">Bank Statement Converter</h1>
-            <p className="text-sm text-muted-foreground">Upload a PDF, extract transactions, export anywhere</p>
+            <p className="text-sm text-muted-foreground">Upload PDFs, extract transactions, export anywhere</p>
           </div>
         </div>
 
@@ -189,35 +217,59 @@ const ConverterPage = () => {
                     ref={fileInputRef}
                     type="file"
                     accept=".pdf"
+                    multiple
                     className="hidden"
                     onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleFile(f);
+                      if (e.target.files?.length) addFiles(e.target.files);
+                      e.target.value = "";
                     }}
                   />
-                  {file ? (
+                  {files.length > 0 ? (
                     <>
                       <FileText className="mb-3 h-10 w-10 text-primary" />
-                      <p className="font-medium text-foreground">{file.name}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {(file.size / 1024 / 1024).toFixed(1)} MB · Click to change
+                      <p className="font-medium text-foreground">
+                        {files.length} file{files.length > 1 ? "s" : ""} selected ({(totalSize / 1024 / 1024).toFixed(1)} MB total)
                       </p>
+                      <p className="mt-1 text-sm text-muted-foreground">Click to add more</p>
                     </>
                   ) : (
                     <>
                       <Upload className="mb-3 h-10 w-10 text-muted-foreground" />
                       <p className="font-medium text-foreground">
-                        Drop your PDF bank statement here
+                        Drop your PDF bank statements here
                       </p>
-                      <p className="mt-1 text-sm text-muted-foreground">or click to browse · PDF up to 20MB</p>
+                      <p className="mt-1 text-sm text-muted-foreground">or click to browse · Multiple PDFs up to 20MB each</p>
                     </>
                   )}
                 </div>
 
-                {file && !processing && (
-                  <Button className="mt-4 w-full rounded-xl" size="lg" onClick={processFile}>
-                    Extract Transactions
-                  </Button>
+                {/* File list */}
+                {files.length > 0 && !processing && (
+                  <div className="mt-4 space-y-2">
+                    {files.map((f) => (
+                      <div
+                        key={f.name}
+                        className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <FileText className="h-4 w-4 shrink-0 text-primary" />
+                          <span className="truncate text-foreground">{f.name}</span>
+                          <span className="shrink-0 text-muted-foreground">
+                            {(f.size / 1024 / 1024).toFixed(1)} MB
+                          </span>
+                        </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); removeFile(f.name); }}
+                          className="ml-2 shrink-0 text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <Button className="w-full rounded-xl" size="lg" onClick={(e) => { e.stopPropagation(); processFiles(); }}>
+                      Extract Transactions from {files.length} File{files.length > 1 ? "s" : ""}
+                    </Button>
+                  </div>
                 )}
 
                 {processing && (
@@ -226,7 +278,7 @@ const ConverterPage = () => {
                       <Loader2 className="h-4 w-4 animate-spin text-primary" />
                       {progressText}
                     </div>
-                    <Progress value={undefined} className="h-1.5" />
+                    <Progress value={progressValue} className="h-1.5" />
                   </div>
                 )}
               </CardContent>
@@ -326,7 +378,7 @@ const ConverterPage = () => {
                 variant="outline"
                 onClick={() => {
                   setTransactions([]);
-                  setFile(null);
+                  setFiles([]);
                 }}
               >
                 Convert Another Statement
