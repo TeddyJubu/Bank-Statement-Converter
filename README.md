@@ -1,6 +1,43 @@
-# Welcome to your Lovable project
+# Welcome to Bank Statement PDF to Excel converter
 
 ## Project info
+
+This is a Bank Statement PDF to Excel converter that uses AI to extract transaction data.
+
+Key Features:
+PDF Upload & AI Extraction
+
+Users upload bank statement PDFs
+Uses Google's Gemini 2.0 Flash API to intelligently extract transaction data
+Extracts: Date, Description, Debit, Credit, and Balance
+Multi-Step Workflow
+
+Step 1: Upload PDF → Extract transactions using Gemini AI
+Step 2: Review & Edit extracted data in a table (allows manual corrections)
+Step 3: Export to multiple formats
+Export Options
+
+Excel (.xlsx)
+CSV (.csv)
+Google Sheets (tab-separated copy-paste format)
+User Experience
+
+Settings panel to manage Gemini API key (stored in localStorage)
+Editable data table for manual corrections before export
+Step-based navigation with completion tracking
+Mobile-responsive design
+Light/dark mode support
+Tech Stack
+
+React + TypeScript for UI
+Vite for bundling
+shadcn-ui + Tailwind for styling
+XLSX library for Excel export
+Google Gemini API for AI-powered extraction
+Workflow:
+User uploads PDF → Gemini AI extracts transactions → User reviews/edits data → Export to Excel/CSV/Sheets
+
+This is a practical utility tool designed to automate the tedious task of manually transcribing bank statements!
 
 **URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
 
